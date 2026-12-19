@@ -1,7 +1,10 @@
+
 # psi-exam-readiness
-PowerShell toolkit for preparing Windows workstations for PSI online proctored exams, identifying potential system conflicts, checking compatibility, and restoring system settings after the exam.
 
-
+PowerShell toolkit for preparing Windows workstations for PSI online
+proctored exams, capturing system security configurations, identifying
+potential compatibility conflicts, and restoring modified settings
+after the exam.
 
 ## ⚠️ Security Warning
 
@@ -16,11 +19,12 @@ security threats.
 - Do not leave security protections disabled after testing.
 - Always run the restoration script after completing your exam.
 - Verify that Windows security protections are functioning normally.
+- Review and understand the PowerShell scripts before executing them.
 
 ## Prerequisites
 
 - A Windows version supported by PSI.
-- Windows PowerShell 5.1 or later.
+- Windows PowerShell 5.1.
 - Local administrator privileges.
 - A stable and trusted internet connection.
 - A functional webcam and microphone.
@@ -33,16 +37,68 @@ security threats.
 2. Disconnect additional monitors.
 3. Disconnect from VPN services.
 4. Open Windows PowerShell as Administrator.
-5. Run the following script:
+5. Navigate to the directory containing the downloaded scripts.
 
-   ```powershell
-   .\Make-SystemPSIReady.ps1
-   ```
+### Option 1 — Audit-Only Mode (Recommended)
+
+```powershell
+.\Make-SystemPSIReady.ps1
+```
 
 By default, the script captures your existing system configuration
 without modifying security settings.
 
-Only use optional troubleshooting modes when necessary and authorized.
+The captured configuration includes:
+
+- Microsoft Defender preferences and protection status.
+- Windows Firewall profiles.
+- Windows SmartScreen settings.
+- User Account Control (UAC).
+- Exploit Protection policies.
+- Memory Integrity (HVCI).
+- Virtualization-Based Security (VBS).
+- Hyper-V and other Windows virtualization features.
+
+### Option 2 — Temporary Compatibility Troubleshooting
+
+If PSI support identifies Microsoft Defender real-time scanning
+as a compatibility issue, the following optional parameter is available:
+
+```powershell
+.\Make-SystemPSIReady.ps1 -TemporarilyPauseRealtimeScanning
+```
+
+The script will:
+
+1. Display a security warning.
+2. Request explicit confirmation by asking you to type `I UNDERSTAND`.
+3. Capture the original security configuration.
+4. Check the current Microsoft Defender protection status.
+5. Attempt to temporarily pause real-time scanning.
+6. Verify the resulting protection status.
+7. Record the operation in a change log.
+
+> [!WARNING]
+> This option temporarily reduces system security. Use it only when
+> necessary and authorized for PSI compatibility troubleshooting.
+> Restore protection immediately after testing.
+
+### Security Protection Limitations
+
+The script does not automatically disable:
+
+- Windows Firewall.
+- User Account Control (UAC).
+- Windows SmartScreen.
+- Tamper Protection.
+- Exploit Protection.
+- Memory Integrity (HVCI).
+- Virtualization-Based Security (VBS).
+- Hyper-V or other virtualization features.
+
+If Tamper Protection or organizational policies prevent the requested
+change, do not bypass those protections. Contact PSI technical support
+or your system administrator.
 
 ## What to Expect During Your PSI Exam
 
@@ -71,7 +127,22 @@ been closed, open Windows PowerShell as Administrator and run:
 .\Restore-SystemSecurity.ps1
 ```
 
-Verify that Windows security protections are functioning normally.
+Use the same Windows account that was used to execute the
+preparation script.
+
+The restoration script will:
+
+- Locate the original configuration snapshot.
+- Validate that it belongs to the current computer and Windows user.
+- Restore the security setting modified by the preparation script.
+- Verify that Microsoft Defender real-time protection is enabled,
+  when applicable.
+- Preserve the original configuration and operation history.
+- Report any restoration failures.
+
+> [!IMPORTANT]
+> Always verify that Windows security protections are functioning
+> normally after completing the restoration process.
 
 If your display resolution or scaling has changed, review your
 Windows Display Settings after the exam.
@@ -84,7 +155,53 @@ The original system configuration and change history are stored in:
 %LOCALAPPDATA%\PSIExamReadiness\
 ```
 
+The backup may contain:
+
+| File | Description |
+| --- | --- |
+| OriginalSettings.json | Original system security configuration |
+| ExploitProtection.xml | Exported exploit protection policies |
+| Changes.log | Preparation and restoration operation history |
+
+An existing pending preparation backup is protected from accidental
+overwriting.
+
 Keep these backup files private. Do not upload them to GitHub.
+
+## Unblocking Downloaded PowerShell Scripts
+
+After downloading the PowerShell scripts, Windows may block their
+execution as a security precaution.
+
+### Method 1 — Windows File Explorer
+
+1. Review the script contents and verify that you trust the source.
+2. Right-click the downloaded `.ps1` file.
+3. Select **Properties**.
+4. Under the **General** tab, locate the **Security** section.
+5. Check **Unblock**, if present.
+6. Click **Apply**, then **OK**.
+
+### Method 2 — PowerShell
+
+After reviewing and trusting the scripts, run:
+
+```powershell
+Unblock-File -Path .\Make-SystemPSIReady.ps1
+Unblock-File -Path .\Restore-SystemSecurity.ps1
+```
+
+> [!IMPORTANT]
+> Unblock only files from trusted sources. There is no need to
+> disable or change the system-wide PowerShell execution policy.
+
+<img width="534" height="623" alt="Unblocking a downloaded PowerShell script" src="https://github.com/user-attachments/assets/a2bf6a6d-e478-4839-b296-88426ff77848" />
+
+## Official Resources
+
+- [PSI System Requirements](https://www.psiexams.com/test-takers/system-requirements/)
+- [Linux Foundation Certification FAQ](https://docs.linuxfoundation.org/tc-docs/certification/faq-cka-ckad-cks)
+- [Microsoft PowerShell Unblock-File Documentation](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/unblock-file)
 
 ## Disclaimer
 
@@ -97,32 +214,5 @@ This toolkit does not guarantee exam compatibility or successful
 exam delivery. Users are responsible for reviewing the scripts
 and following their exam provider's official requirements.
 
-
-
-
-## **Unblocking Downloaded PowerShell Scripts**
-
-After downloading the PowerShell scripts, Windows may block their execution as a security precaution.
-
-### **Method 1 — Windows File Explorer**
-
-1. Review the script contents and verify that you trust the source.
-2. Right-click the downloaded `.ps1` file.
-3. Select **Properties**.
-4. Under the **General** tab, locate the **Security** section.
-5. Check **Unblock**, if present.
-6. Click **Apply**, then **OK**.
-
-### **Method 2 — PowerShell**
-
-After reviewing and trusting the scripts, run:
-
-```
-Unblock-File -Path .\Make-SystemPSIReady.ps1
-Unblock-File -Path .\Restore-SystemSecurity.ps1
-```
-
-> [!IMPORTANT]\
-> Unblock only files from trusted sources. There is no need to disable or change the system-wide PowerShell execution policy.
-
-<img width="534" height="623" alt="image" src="https://github.com/user-attachments/assets/a2bf6a6d-e478-4839-b296-88426ff77848" />
+Compatibility and behavior may vary depending on the Windows
+version, system configuration, and applicable security policies.
