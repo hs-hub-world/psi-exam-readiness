@@ -1,3 +1,9 @@
+# Run this PRE PSI exam to reduce/limit the security to help with the PSI exam (i.e. Copy/Paste issues, video performance issues, etc..)
+# Disable-PSIExamSecurity.ps1
+# Run as Administrator. Some changes require reboot.
+# NOTE: Tamper Protection must be OFF manually for Defender changes to stick.
+
+
 Clear-Host
 
 Write-Host @"
@@ -56,9 +62,7 @@ if ($confirmation -cne 'I UNDERSTAND') {
 
 Write-Host "`nSecurity warning acknowledged." -ForegroundColor Yellow
 
-# Disable-PSIExamSecurity.ps1
-# Run as Administrator. Some changes require reboot.
-# NOTE: Tamper Protection must be OFF manually for Defender changes to stick.
+
 
 $ErrorActionPreference = 'Stop'
 
