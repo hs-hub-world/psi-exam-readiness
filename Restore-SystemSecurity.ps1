@@ -1,89 +1,83 @@
-#Requires -Version 5.1
-#Requires -RunAsAdministrator
-<#
-.SYNOPSIS
-    Restore the Defender setting changed by Make-SystemPSIReady.ps1.
-.DESCRIPTION
-    Restores only the real-time scanning setting modified by the companion
-    script. The other captured settings were audited, not modified.
-    Uses the original snapshot; retains it after verified restoration.
-    Run as the same elevated Windows user who ran the preparation script.
-#>
-[CmdletBinding()]
-param()
+# Enable-PSIExamSecurity.ps1
+# Run as Administrator. Some changes require reboot.
+# NOTE: You may need to re-enable Tamper Protection manually after this if you disabled it.
 
 $ErrorActionPreference = 'Stop'
-Set-StrictMode -Version 2.0
-$root = Join-Path $env:LOCALAPPDATA 'PSIExamReadiness'
-$pending = Join-Path $root 'Pending'
-$path = Join-Path $pending 'OriginalSettings.json'
-$journal = Join-Path $pending 'Changes.log'
 
-if (-not (Test-Path -LiteralPath $pending)) {
-    Write-Host 'No pending PSI preparation found for this Windows account.'
-    return
-}
-if (-not (Test-Path -LiteralPath $path)) {
-    throw "Pending folder has no valid original snapshot. Review Windows Security manually: $pending"
-}
-$snapshot = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
-if ($snapshot.SchemaVersion -ne 1 -or
-    $snapshot.ComputerName -ne $env:COMPUTERNAME -or
-    $snapshot.UserSid -ne [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value -or
-    $snapshot.PauseRequested -ne $true) {
-    throw 'Snapshot is not a matching pending preparation for this computer and user.'
-}
-if (-not $snapshot.DefenderPreferences.Captured -or
-    -not $snapshot.DefenderStatus.Captured -or
-    $snapshot.DefenderPreferences.Data.Count -ne 1 -or
-    $snapshot.DefenderStatus.Data.Count -ne 1) {
-    throw 'Original Defender state was not captured. Review Windows Security manually.'
-}
-$original = $snapshot.DefenderPreferences.Data[0].DisableRealtimeMonitoring
-$originalStatus = $snapshot.DefenderStatus.Data[0]
-if ($original -isnot [bool]) {
-    throw 'Invalid original Defender preference. No settings were changed.'
+function Set-RegDword($Path, $Name, $Value) {
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    New-ItemProperty -Path $Path -Name $Name -PropertyType DWord -Value $Value -Force | Out-Null
 }
 
-function Write-Journal {
-    param([string]$Message)
-    Add-Content -LiteralPath $journal -Value "$(Get-Date -Format o) $Message" -Encoding UTF8
+Write-Host "== Re-enabling Defender preferences (best-effort) =="
+
+try {
+    Set-MpPreference -DisableRealtimeMonitoring $false
+    Set-MpPreference -DisableBehaviorMonitoring $false
+    Set-MpPreference -DisableIOAVProtection $false
+    Set-MpPreference -DisableScriptScanning $false
+    Set-MpPreference -DisableBlockAtFirstSeen $false
+    Set-MpPreference -SubmitSamplesConsent 1  # 1 = Send safe samples automatically (common default)
+    Set-MpPreference -MAPSReporting 2         # 2 = Advanced (often default). Adjust if you prefer Basic.
+} catch {
+    Write-Warning "Defender preferences may not have applied (Tamper Protection might interfere). $_"
 }
 
-if ($original -eq $false -and
-    $originalStatus.RealTimeProtectionEnabled -eq $true -and
-    $originalStatus.AMRunningMode -eq 'Normal') {
+Write-Host "== Re-enabling SmartScreen =="
+
+# Back to "On" (common)
+Set-RegDword "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" "SmartScreenEnabled" 1
+Set-RegDword "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" "EnableSmartScreen" 1
+Set-RegDword "HKLM:\SOFTWARE\Policies\Microsoft\MicrosoftEdge\PhishingFilter" "EnabledV9" 1
+
+Write-Host "== Re-enabling UAC =="
+
+# UAC on (requires reboot)
+Set-RegDword "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "EnableLUA" 1
+Set-RegDword "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "ConsentPromptBehaviorAdmin" 5
+Set-RegDword "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "PromptOnSecureDesktop" 1
+
+Write-Host "== Re-enabling Firewall (all profiles) =="
+
+Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled True
+
+Write-Host "== Restoring Exploit Protection (System Mitigations) =="
+
+try {
+    # Reset system mitigations to defaults
+    Set-ProcessMitigation -System -Reset
+} catch {
+    Write-Warning "Could not reset system mitigations on this SKU/build. $_"
+}
+
+Write-Host "== Re-enabling Memory Integrity (HVCI) and VBS =="
+
+# Memory Integrity (HVCI) on
+Set-RegDword "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" "Enabled" 1
+
+# VBS on
+Set-RegDword "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard" "EnableVirtualizationBasedSecurity" 1
+# LsaCfgFlags varies by org; 1 or 2 is common. Use 1 to enable basic protections.
+Set-RegDword "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" "LsaCfgFlags" 1
+
+Write-Host "== Re-enabling Windows virtualization features (optional) =="
+
+$features = @(
+    "Microsoft-Hyper-V-All",
+    "VirtualMachinePlatform",
+    "WindowsHypervisorPlatform",
+    "Containers-DisposableClientVM"
+)
+
+foreach ($f in $features) {
     try {
-        # Safe recovery also covers interruption between changing and logging.
-        $preference = Get-MpPreference -ErrorAction Stop
-        $status = Get-MpComputerStatus -ErrorAction Stop
-        if ($preference.DisableRealtimeMonitoring -ne $false -or
-            $status.RealTimeProtectionEnabled -ne $true) {
-            Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop
-            $preference = Get-MpPreference -ErrorAction Stop
-            $status = Get-MpComputerStatus -ErrorAction Stop
-        }
-        if ($preference.DisableRealtimeMonitoring -ne $false -or
-            $status.RealTimeProtectionEnabled -ne $true) {
-            throw 'Defender did not report real-time protection as enabled.'
-        }
-        Write-Journal 'Verified original enabled real-time protection restored.'
+        Enable-WindowsOptionalFeature -Online -FeatureName $f -NoRestart -ErrorAction Stop | Out-Null
+        Write-Host "Enabled feature: $f"
     } catch {
-        Write-Journal "Restoration not verified: $($_.Exception.Message)"
-        Write-Warning 'Restoration was not verified. The original snapshot remains pending.'
-        Write-Warning 'Check Windows Security now and contact your administrator if necessary.'
-        throw
+        Write-Host "Feature not present or could not enable: $f"
     }
-} else {
-    # Preparation refuses to change Defender if it was not active originally.
-    # Never weaken security during the recovery process.
-    Write-Journal 'No eligible Defender change; original state was not active in normal mode.'
-    Write-Warning 'No eligible change to restore. Review your existing Windows Security settings.'
 }
 
-$timestamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-$runId = [guid]::NewGuid().ToString('N').Substring(0, 8)
-$archiveName = "Closed-$timestamp-$runId"
-Rename-Item -LiteralPath $pending -NewName $archiveName -ErrorAction Stop
-Write-Host "Recovery closed. Original snapshot and journal retained in $(Join-Path $root $archiveName)." -ForegroundColor Green
-Write-Host 'Review Windows Security to confirm protections are active.'
+Write-Host ""
+Write-Host "DONE. Reboot is strongly recommended (UAC/VBS/HVCI/features)." -ForegroundColor Yellow
+Write-Host "After reboot, consider re-enabling Tamper Protection manually in Windows Security if desired." -ForegroundColor Yellow
