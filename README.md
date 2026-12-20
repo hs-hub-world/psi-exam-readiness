@@ -3,7 +3,7 @@
 Windows PowerShell scripts designed to help candidates address unexpected system compatibility issues and last-minute complications before PSI online proctored exams. This guide covers `Disable-PSIExamSecurity.ps1` and its recovery companion, `Enable-PSIExamSecurity.ps1`.
 
 > [!CAUTION]
-> The preparation script attempts to disable multiple Windows protections across the computer. Changes can persist after a restart and affect applications outside the exam. **It does not save your original settings or automatically undo changes.** The recovery script applies preset values. It cannot reconstruct your exact pre-exam configuration.
+> The preparation script attempts to disable multiple Windows protections across the computer. Changes can persist after a restart and affect applications outside the exam. The recovery script applies preset values.
 
 ## Security warning and confirmation
 
