@@ -1,3 +1,4 @@
+#Run this to restore the security settings in your computer post PSI exam
 # Enable-PSIExamSecurity.ps1
 # Run as Administrator. Some changes require reboot.
 # NOTE: You may need to re-enable Tamper Protection manually after this if you disabled it.
