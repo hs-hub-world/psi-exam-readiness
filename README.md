@@ -1,26 +1,26 @@
 # psi-exam-readiness
 
-Windows PowerShell scripts for troubleshooting PSI online proctored exams. This guide covers `Disable-PSIExamSecurity.ps1`, its recovery companion `Enable-PSIExamSecurity.ps1`, and the standalone confirmation prompt.
+Windows PowerShell scripts designed to help candidates address unexpected system compatibility issues and last-minute complications before PSI online proctored exams. This guide covers `Disable-PSIExamSecurity.ps1` and its recovery companion, `Enable-PSIExamSecurity.ps1`.
 
 > [!CAUTION]
-> The original script attempts to disable multiple Windows protections across the computer. Changes can persist after a restart and affect applications outside the exam. **It does not save your original settings or automatically undo changes.** The recovery script applies preset values. It cannot reconstruct your exact pre-exam configuration.
+> The preparation script attempts to disable multiple Windows protections across the computer. Changes can persist after a restart and affect applications outside the exam. **It does not save your original settings or automatically undo changes.** The recovery script applies preset values. It cannot reconstruct your exact pre-exam configuration.
 
 ## Security warning and confirmation
 
-The standalone prompt lists the affected settings and asks you to acknowledge the risks.
+`Disable-PSIExamSecurity.ps1` displays a built-in security warning and waits for confirmation before changing any Windows settings. The warning lists the affected protections and explains that changes may persist after a restart.
 
 ```text
 Type "I UNDERSTAND" to acknowledge or press Enter to cancel:
 ```
 
-| Your response | What the standalone prompt does |
+| Your response | What happens next |
 | --- | --- |
-| Type `I UNDERSTAND` exactly, including capitalization | Displays “Security warning acknowledged.” |
-| Press Enter or type anything else | Displays a cancellation message and returns. |
+| Type `I UNDERSTAND` exactly, including capitalization | The script displays “Security warning acknowledged.” and immediately begins attempting the changes below. |
+| Press Enter or type anything else | The script displays “Operation cancelled. No changes were made.” and exits before changing any settings. |
 
-**The prompt alone changes no settings.** Running it separately does not control whether another script runs. The original `Disable-PSIExamSecurity.ps1` described here has no built-in confirmation. Do not assume it will pause before making changes.
+**Confirmation is case-sensitive and applies to the entire run.** The script does not ask again before each change.
 
-## What the original script can change
+## What the preparation script can change
 
 | Component | Changes the script attempts |
 | --- | --- |
@@ -34,7 +34,7 @@ Type "I UNDERSTAND" to acknowledge or press Enter to cancel:
 
 These are attempted changes. Windows policies, Tamper Protection, unsupported features or command errors can prevent some of them. The script may stop partway through, leaving earlier changes in place. The final `DONE` message does not verify success.
 
-The original script does not run a PSI compatibility check, audit the computer, create a backup, change screen resolution or restart Windows automatically. Some settings take effect only after a restart.
+The preparation script does not run a PSI compatibility check, audit the computer, create a backup, change screen resolution or restart Windows automatically. Some settings take effect only after a restart.
 
 ## Before your exam
 
@@ -43,7 +43,7 @@ The original script does not run a PSI compatibility check, audit the computer, 
 3. Save your work, close unnecessary applications and check your VPN connection against the exam instructions.
 4. If the check fails, record the exact error and contact PSI support. A failed check alone does not establish that Windows security settings need to change.
 
-The original script targets Windows PowerShell 5.1 and requires administrator privileges for system changes. Review the code before use. Obtain authorization for managed devices. If you cannot recover the original configuration, do not proceed with system changes.
+The preparation script targets Windows PowerShell 5.1 and requires administrator privileges for system changes. Review the code before use. Obtain authorization for managed devices. If you cannot recover the original configuration, do not proceed with system changes.
 
 ## Display and exam session
 
@@ -51,9 +51,9 @@ Text and windows in the exam desktop may look different from your usual Windows 
 
 ## After testing or an interrupted run
 
-If you ran only the standalone confirmation prompt, there is nothing to restore.
+**If you cancelled at the prompt**, no recovery is needed for that run. Cancelling does not undo changes from earlier runs.
 
-If you ran `Disable-PSIExamSecurity.ps1`, review the affected settings immediately after closing the exam browser, even if the script stopped early. Earlier changes may still be active.
+**If you confirmed**, review the affected settings as soon as testing ends or the script stops unexpectedly. Some changes may have taken effect before an error occurred.
 
 ### What the recovery script does
 
