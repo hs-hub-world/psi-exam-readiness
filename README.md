@@ -1,218 +1,107 @@
-
 # psi-exam-readiness
 
-PowerShell toolkit for preparing Windows workstations for PSI online
-proctored exams, capturing system security configurations, identifying
-potential compatibility conflicts, and restoring modified settings
-after the exam.
+Windows PowerShell scripts for troubleshooting PSI online proctored exams. This guide covers `Disable-PSIExamSecurity.ps1`, its recovery companion `Enable-PSIExamSecurity.ps1`, and the standalone confirmation prompt.
 
-## ⚠️ Security Warning
+> [!CAUTION]
+> The original script attempts to disable multiple Windows protections across the computer. Changes can persist after a restart and affect applications outside the exam. **It does not save your original settings or automatically undo changes.** The recovery script applies preset values. It cannot reconstruct your exact pre-exam configuration.
 
-This toolkit is intended exclusively for PSI exam readiness and
-compatibility troubleshooting.
+## Security warning and confirmation
 
-Reducing Windows security protections may expose your computer to
-security threats.
-
-- Use only when necessary for exam-related troubleshooting.
-- Do not use on corporate-managed computers without authorization.
-- Do not leave security protections disabled after testing.
-- Always run the restoration script after completing your exam.
-- Verify that Windows security protections are functioning normally.
-- Review and understand the PowerShell scripts before executing them.
-
-## Prerequisites
-
-- A Windows version supported by PSI.
-- Windows PowerShell 5.1.
-- Local administrator privileges.
-- A stable and trusted internet connection.
-- A functional webcam and microphone.
-- Only one active monitor.
-- Successful completion of the official PSI system check.
-
-## Before Your Exam
-
-1. Save your work and close unnecessary applications.
-2. Disconnect additional monitors.
-3. Disconnect from VPN services.
-4. Open Windows PowerShell as Administrator.
-5. Navigate to the directory containing the downloaded scripts.
-
-### Option 1 — Audit-Only Mode (Recommended)
-
-```powershell
-.\Make-SystemPSIReady.ps1
-```
-
-By default, the script captures your existing system configuration
-without modifying security settings.
-
-The captured configuration includes:
-
-- Microsoft Defender preferences and protection status.
-- Windows Firewall profiles.
-- Windows SmartScreen settings.
-- User Account Control (UAC).
-- Exploit Protection policies.
-- Memory Integrity (HVCI).
-- Virtualization-Based Security (VBS).
-- Hyper-V and other Windows virtualization features.
-
-### Option 2 — Temporary Compatibility Troubleshooting
-
-If PSI support identifies Microsoft Defender real-time scanning
-as a compatibility issue, the following optional parameter is available:
-
-```powershell
-.\Make-SystemPSIReady.ps1 -TemporarilyPauseRealtimeScanning
-```
-
-The script will:
-
-1. Display a security warning.
-2. Request explicit confirmation by asking you to type `I UNDERSTAND`.
-3. Capture the original security configuration.
-4. Check the current Microsoft Defender protection status.
-5. Attempt to temporarily pause real-time scanning.
-6. Verify the resulting protection status.
-7. Record the operation in a change log.
-
-> [!WARNING]
-> This option temporarily reduces system security. Use it only when
-> necessary and authorized for PSI compatibility troubleshooting.
-> Restore protection immediately after testing.
-
-### Security Protection Limitations
-
-The script does not automatically disable:
-
-- Windows Firewall.
-- User Account Control (UAC).
-- Windows SmartScreen.
-- Tamper Protection.
-- Exploit Protection.
-- Memory Integrity (HVCI).
-- Virtualization-Based Security (VBS).
-- Hyper-V or other virtualization features.
-
-If Tamper Protection or organizational policies prevent the requested
-change, do not bypass those protections. Contact PSI technical support
-or your system administrator.
-
-## What to Expect During Your PSI Exam
-
-Do not panic if you notice changes to your display or desktop
-environment when launching the PSI Secure Browser.
-
-Depending on your system configuration, you may experience:
-
-- Changes in screen resolution or display scaling.
-- Different application window sizes or font sizes.
-- Prompts to close incompatible background applications.
-- Webcam and microphone permission requests.
-- Temporary restrictions on normal desktop functionality.
-
-The PowerShell toolkit itself does not modify screen resolution.
-
-If you experience persistent display problems during the exam,
-contact your PSI proctor or technical support.
-
-## After Your Exam
-
-Once the exam has been completed and the PSI Secure Browser has
-been closed, open Windows PowerShell as Administrator and run:
-
-```powershell
-.\Restore-SystemSecurity.ps1
-```
-
-Use the same Windows account that was used to execute the
-preparation script.
-
-The restoration script will:
-
-- Locate the original configuration snapshot.
-- Validate that it belongs to the current computer and Windows user.
-- Restore the security setting modified by the preparation script.
-- Verify that Microsoft Defender real-time protection is enabled,
-  when applicable.
-- Preserve the original configuration and operation history.
-- Report any restoration failures.
-
-> [!IMPORTANT]
-> Always verify that Windows security protections are functioning
-> normally after completing the restoration process.
-
-If your display resolution or scaling has changed, review your
-Windows Display Settings after the exam.
-
-## Configuration Backup
-
-The original system configuration and change history are stored in:
+The standalone prompt lists the affected settings and asks you to acknowledge the risks.
 
 ```text
-%LOCALAPPDATA%\PSIExamReadiness\
+Type "I UNDERSTAND" to acknowledge or press Enter to cancel:
 ```
 
-The backup may contain:
-
-| File | Description |
+| Your response | What the standalone prompt does |
 | --- | --- |
-| OriginalSettings.json | Original system security configuration |
-| ExploitProtection.xml | Exported exploit protection policies |
-| Changes.log | Preparation and restoration operation history |
+| Type `I UNDERSTAND` exactly, including capitalization | Displays “Security warning acknowledged.” |
+| Press Enter or type anything else | Displays a cancellation message and returns. |
 
-An existing pending preparation backup is protected from accidental
-overwriting.
+**The prompt alone changes no settings.** Running it separately does not control whether another script runs. The original `Disable-PSIExamSecurity.ps1` described here has no built-in confirmation. Do not assume it will pause before making changes.
 
-Keep these backup files private. Do not upload them to GitHub.
+## What the original script can change
 
-## Unblocking Downloaded PowerShell Scripts
+| Component | Changes the script attempts |
+| --- | --- |
+| Microsoft Defender Antivirus | Disable real-time, behavior, download and script scanning, Block at First Sight, sample submission and cloud reporting |
+| SmartScreen | Change Windows and legacy Edge reputation-check settings |
+| User Account Control (UAC) | Disable Admin Approval Mode and reduce elevation prompts |
+| Windows Firewall | Disable the Domain, Private and Public firewall profiles |
+| Exploit Protection | Disable system-wide exploit mitigations. Invalid mitigation names can cause the entire command to fail. |
+| Memory Integrity, VBS and Credential Guard | Request that Windows disable these protections |
+| Virtualization features | Disable Hyper-V, Virtual Machine Platform, Windows Hypervisor Platform and Windows Sandbox |
 
-After downloading the PowerShell scripts, Windows may block their
-execution as a security precaution.
+These are attempted changes. Windows policies, Tamper Protection, unsupported features or command errors can prevent some of them. The script may stop partway through, leaving earlier changes in place. The final `DONE` message does not verify success.
 
-### Method 1 — Windows File Explorer
+The original script does not run a PSI compatibility check, audit the computer, create a backup, change screen resolution or restart Windows automatically. Some settings take effect only after a restart.
 
-1. Review the script contents and verify that you trust the source.
-2. Right-click the downloaded `.ps1` file.
-3. Select **Properties**.
-4. Under the **General** tab, locate the **Security** section.
-5. Check **Unblock**, if present.
-6. Click **Apply**, then **OK**.
+## Before your exam
 
-### Method 2 — PowerShell
+1. Check the [PSI system requirements](https://www.psiexams.com/test-takers/system-requirements/) and your exam provider's instructions.
+2. Run the official PSI system check on the computer and network you plan to use. Test the camera and microphone and confirm that only one monitor is active.
+3. Save your work, close unnecessary applications and check your VPN connection against the exam instructions.
+4. If the check fails, record the exact error and contact PSI support. A failed check alone does not establish that Windows security settings need to change.
 
-After reviewing and trusting the scripts, run:
+The original script targets Windows PowerShell 5.1 and requires administrator privileges for system changes. Review the code before use. Obtain authorization for managed devices. If you cannot recover the original configuration, do not proceed with system changes.
 
-```powershell
-Unblock-File -Path .\Make-SystemPSIReady.ps1
-Unblock-File -Path .\Restore-SystemSecurity.ps1
-```
+## Display and exam session
 
-> [!IMPORTANT]
-> Unblock only files from trusted sources. There is no need to
-> disable or change the system-wide PowerShell execution policy.
+Text and windows in the exam desktop may look different from your usual Windows desktop. If the display is unreadable or controls are off-screen, contact your proctor or PSI support before leaving the session.
 
-<img width="534" height="623" alt="Unblocking a downloaded PowerShell script" src="https://github.com/user-attachments/assets/a2bf6a6d-e478-4839-b296-88426ff77848" />
+## After testing or an interrupted run
 
-## Official Resources
+If you ran only the standalone confirmation prompt, there is nothing to restore.
 
-- [PSI System Requirements](https://www.psiexams.com/test-takers/system-requirements/)
-- [Linux Foundation Certification FAQ](https://docs.linuxfoundation.org/tc-docs/certification/faq-cka-ckad-cks)
-- [Microsoft PowerShell Unblock-File Documentation](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/unblock-file)
+If you ran `Disable-PSIExamSecurity.ps1`, review the affected settings immediately after closing the exam browser, even if the script stopped early. Earlier changes may still be active.
+
+### What the recovery script does
+
+`Enable-PSIExamSecurity.ps1` works independently of any saved snapshot. It attempts every section in the table, including features that were already off before testing.
+
+| Component | Recovery behavior |
+| --- | --- |
+| Defender | Requests real-time, behavior, download and script scanning and Block at First Sight. Sets safe sample submission and advanced cloud reporting. An error can skip the remaining Defender commands. |
+| SmartScreen | Writes Windows and legacy Edge settings. Verify the effective browser settings separately. |
+| UAC | Requests Admin Approval Mode, consent for non-Windows binaries and secure desktop prompts. |
+| Firewall | Requests protection for Domain, Private and Public profiles. |
+| Exploit Protection | Requests a system-wide reset. Custom system mitigations are not recovered from a backup. |
+| Memory Integrity and VBS | Requests both protections be enabled. |
+| Credential Guard | Requests **UEFI lock** through `LsaCfgFlags = 1`. |
+| Virtualization | Attempts to enable Hyper-V, Virtual Machine Platform, Windows Hypervisor Platform and Windows Sandbox without asking which were previously enabled. Check the output for failed feature lookups. |
+
+> [!WARNING]
+> Review the presets **before running recovery**. Credential Guard with UEFI lock may require physical access to undo. The script also attempts to enable virtualization features even though the console calls them optional. If these settings conflict with your previous configuration or your organization's policy, use a trusted backup or contact your administrator.
+
+### Recovery and verification
+
+1. If the presets match your intended configuration, open Windows PowerShell as Administrator in the folder containing the recovery script and run:
+
+   ```powershell
+   .\Enable-PSIExamSecurity.ps1
+   ```
+
+2. Review warnings, errors and any “Feature not present or could not enable” messages. The final `DONE` message does not verify recovery.
+3. Save your work and restart Windows. The script leaves the restart to you.
+4. Open Windows Security. Verify real-time protection, firewall profiles, SmartScreen, exploit protection and Memory Integrity. **Re-enable Tamper Protection manually if you turned it off.** Neither script restores it automatically.
+5. Check UAC, Credential Guard and the virtualization features against your intended configuration. If recovery failed or stopped early, review all remaining categories with your administrator.
+
+Neither security script changes screen resolution. The separate `Restore-SystemSecurity.ps1` belongs to the Defender-only snapshot workflow and cannot recover the broader changes described here.
+
+## Downloaded PowerShell scripts
+
+Windows may flag downloaded scripts in **File Explorer → Properties → General → Security**, as shown below. Review the source and contents before trusting any file. Follow your organization's execution policy.
+
+<img width="534" height="623" alt="Windows file properties showing the security notice for a downloaded PowerShell script" src="https://github.com/user-attachments/assets/a2bf6a6d-e478-4839-b296-88426ff77848" />
+
+## Official resources
+
+- [Microsoft Credential Guard configuration and UEFI lock](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/configure)
+- [Microsoft Set-ProcessMitigation reference](https://learn.microsoft.com/en-us/powershell/module/processmitigations/set-processmitigation)
+- [PSI system requirements](https://www.psiexams.com/test-takers/system-requirements/)
+- [Linux Foundation certification FAQ](https://docs.linuxfoundation.org/tc-docs/certification/faq-cka-ckad-cks)
+- [Microsoft PowerShell documentation for downloaded files](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/unblock-file)
 
 ## Disclaimer
 
-This is an independent, community-developed utility.
-
-It is not affiliated with, endorsed by, or officially supported
-by PSI, Microsoft, the Linux Foundation, or CNCF.
-
-This toolkit does not guarantee exam compatibility or successful
-exam delivery. Users are responsible for reviewing the scripts
-and following their exam provider's official requirements.
-
-Compatibility and behavior may vary depending on the Windows
-version, system configuration, and applicable security policies.
+This independent community project is unaffiliated with PSI, Microsoft, the Linux Foundation and CNCF. It cannot guarantee compatibility or successful exam delivery. Follow your exam provider's current instructions.
